@@ -42,4 +42,4 @@ Build:
   make clean     cargo clean
 ```
 
-[BSD 3-Clause](LICENSE).
+licensed under [BSD 3-Clause](LICENSE).
