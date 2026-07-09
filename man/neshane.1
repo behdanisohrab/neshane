@@ -1,0 +1,107 @@
+.TH NESHANE 1 "2026-07-09" "neshane 0.1.0" "User Commands"
+.SH NAME
+neshane \- tag-based directory jumper
+.SH SYNOPSIS
+.B neshane
+\fI<command>\fR [\fI<args>\fR]
+.SH DESCRIPTION
+.B neshane
+indexes directories under a project root, derives short aliases from path
+suffixes, and resolves multi-word tag queries.  It bridges the gap between
+declarative bookmarks (like a curated project list) and frecency-based
+jump tools like zoxide: you seed it once with a filesystem scan and it
+remembers everything, no manual cd history needed.
+
+When a query is typed, matching proceeds in strict order:
+exact alias match, prefix match on alias segments against the full path,
+tie-broken by score.  A query like
+.I n foo games
+matches any entry whose full path contains segments starting with
+.B foo
+and
+.BR games .
+
+Alias collision is resolved deterministically: if two directories share the
+same leaf name (e.g. two
+.B team
+folders), both are extended backward one path segment at a time until
+unique (e.g.
+.B iso/team
+and
+.BR apadana/team ).
+.SH COMMANDS
+.TP
+.B add \fI<path>\fR
+Bookmark a single directory.  The alias is derived automatically from the
+shortest unique path suffix.
+.TP
+.B scan \fI<root>\fR [\fI<depth>\fR]
+Walk a directory tree (to the given depth, default 5) and index every
+subdirectory.  Respects .gitignore rules.  Directories named
+.BR .git ", " node_modules ", " target ", " build
+are always skipped.  Existing entries under the scan root are replaced;
+entries outside it are preserved.
+.TP
+.B rm \fI<query>\fR
+Remove an entry.  If the query matches multiple entries, all are listed
+and the command fails; narrow the query to a single match.
+.TP
+.B list
+Print all entries as a formatted table sorted by score (highest first).
+.TP
+.B go \fI<query>\fR
+Resolve a query to the best-matching path and print it.  Used internally
+by the shell function; not intended to be typed directly.
+.TP
+.B init \fI<shell>\fR
+Print the shell integration snippet for the given shell
+.RB ( bash ", " zsh ", or " fish ).
+Source the output to define the
+.B n()
+function.
+.TP
+.B prune
+Remove all entries whose paths no longer exist on disk.  Stale entries
+are also decayed (score halved) on lookup miss in
+.BR go .
+.SH SHELL INTEGRATION
+Add the following to your shell rc file:
+.PP
+.RS
+.nf
+eval "$(neshane init bash)"   # or zsh, fish
+.PP
+# then:
+n foo games
+.fi
+.RE
+.PP
+The shell function calls
+.BR "neshane go" ,
+and if the resolved path exists and is a directory, it cds into it.  No
+output is printed on failure; the shell simply stays in the current
+directory.
+.SH STORAGE
+All data is stored in a sled database at
+.BR $XDG_CONFIG_HOME/neshane/db/
+(or
+.BR ~/.config/neshane/db/
+if the variable is unset).  The database is created automatically on first
+run.
+.SH SCORING
+Each entry carries a floating-point score.  New bookmarks start at 10.0.
+Every successful jump via the shell function bumps the score by 1.0.
+Stale entries whose path no longer exist have their score halved on
+lookup miss.
+.SH EXIT STATUS
+.B neshane
+exits 0 on success, 1 on error (including no match in
+.BR go ,
+which is silent).
+.SH AUTHOR
+Sohrab Behdani
+.SH REPORTING BUGS
+https://github.com/behdanisohrab/neshane/issues
+.SH SEE ALSO
+.BR zoxide (1),
+.BR cd (1p)
